@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>勤務トラッカー</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+:root {
+  --bg: #f2f1ed;
+  --surface: #ffffff;
+  --surface2: #ebebE6;
+  --border: rgba(0,0,0,0.09);
+  --border2: rgba(0,0,0,0.16);
+  --text: #1a1a18;
+  --text2: #6b6a64;
+  --text3: #a09f98;
+  --green: #1D9E75;
+  --green-bg: #dff3ec;
+  --green-text: #0f6e56;
+  --green-border: rgba(29,158,117,0.4);
+  --blue-bg: #e6f1fb;
+  --blue-text: #185fa5;
+  --blue-border: rgba(24,95,165,0.4);
+  --red: #D85A30;
+  --mono: 'SF Mono', 'Fira Code', ui-monospace, monospace;
+  --sans: -apple-system, BlinkMacSystemFont, 'Hiragino Sans', 'Yu Gothic UI', sans-serif;
+  --radius: 10px;
+  --radius-sm: 7px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #17171a;
+    --surface: #202024;
+    --surface2: #28282c;
+    --border: rgba(255,255,255,0.07);
+    --border2: rgba(255,255,255,0.14);
+    --text: #eeede7;
+    --text2: #9a9991;
+    --text3: #5e5d57;
+    --green: #5DCAA5;
+    --green-bg: #04342c;
+    --green-text: #9FE1CB;
+    --green-border: rgba(93,202,165,0.35);
+    --blue-bg: #042c53;
+    --blue-text: #85B7EB;
+    --blue-border: rgba(133,183,235,0.35);
+    --red: #F0997B;
+  }
+}
+
+body { font-family: var(--sans); background: var(--bg); color: var(--text); min-height: 100vh; -webkit-font-smoothing: antialiased; }
+
+header {
+  background: var(--surface); border-bottom: 1px solid var(--border);
+  padding: 14px 20px; display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 10;
+}
+.app-name { font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.month-chip { font-size: 12px; font-family: var(--mono); background: var(--surface2); border: 1px solid var(--border); border-radius: 20px; padding: 3px 11px; color: var(--text2); }
+
+.container { max-width: 540px; margin: 0 auto; padding: 20px 16px 80px; }
+
+.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 10px; }
+.stat { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 13px 12px; }
+.stat-lbl { font-size: 10px; color: var(--text3); letter-spacing: .06em; text-transform: uppercase; margin-bottom: 6px; }
+.stat-val { font-size: 20px; font-weight: 600; font-family: var(--mono); letter-spacing: -.02em; }
+.stat-sub { font-size: 10px; color: var(--text3); margin-top: 3px; }
+
+.type-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+.type-stat { border-radius: var(--radius); padding: 12px 14px; }
+.type-stat.online { background: var(--blue-bg); }
+.type-stat.face   { background: var(--green-bg); }
+.ts-lbl { font-size: 11px; color: var(--text2); margin-bottom: 5px; display: flex; align-items: center; gap: 5px; }
+.ts-val { font-size: 17px; font-weight: 600; font-family: var(--mono); }
+.ts-sub { font-size: 11px; color: var(--text2); margin-top: 2px; }
+
+.progress-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 16px; margin-bottom: 10px; display: none; }
+.prog-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.prog-title { font-size: 12px; color: var(--text2); font-weight: 500; }
+.prog-pct { font-size: 13px; font-family: var(--mono); font-weight: 600; color: var(--green); }
+.bar-bg { height: 6px; background: var(--surface2); border-radius: 3px; overflow: hidden; margin-bottom: 7px; }
+.bar-fill { height: 100%; background: var(--green); border-radius: 3px; transition: width .5s cubic-bezier(.4,0,.2,1); }
+.prog-foot { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); font-family: var(--mono); }
+
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 16px; margin-bottom: 10px; }
+.card-title { font-size: 11px; text-transform: uppercase; letter-spacing: .07em; color: var(--text3); font-weight: 500; margin-bottom: 14px; }
+
+.form-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+.field label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 5px; font-weight: 500; }
+input[type="date"], input[type="time"], input[type="number"] {
+  width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm);
+  padding: 9px 10px; font-size: 14px; font-family: var(--mono); color: var(--text);
+  outline: none; transition: border-color .15s; -webkit-appearance: none; appearance: none;
+}
+input:focus { border-color: var(--green); }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; }
+
+.type-row { margin-bottom: 12px; }
+.type-row > label { display: block; font-size: 11px; color: var(--text2); margin-bottom: 6px; font-weight: 500; }
+.type-toggle { display: flex; gap: 8px; }
+.type-btn {
+  flex: 1; padding: 9px 0; font-size: 13px;
+  border: 2px solid var(--border2);
+  border-radius: var(--radius-sm);
+  background: var(--surface2);
+  color: var(--text3);
+  cursor: pointer; font-family: var(--sans); font-weight: 500;
+  transition: background .15s, border-color .15s, color .15s;
+  display: flex; align-items: center; justify-content: center; gap: 6px;
+}
+.type-btn.sel-online { background: var(--blue-bg); border-color: var(--blue-border); color: var(--blue-text); }
+.type-btn.sel-face   { background: var(--green-bg); border-color: var(--green-border); color: var(--green-text); }
+
+.end-preview { display: none; align-items: center; gap: 8px; background: var(--green-bg); border-radius: var(--radius-sm); padding: 9px 13px; margin-bottom: 10px; }
+.end-lbl { font-size: 12px; color: var(--green-text); }
+.end-val { font-family: var(--mono); font-size: 16px; font-weight: 600; color: var(--green); margin-left: auto; }
+
+.btn-add { width: 100%; padding: 11px; background: var(--text); color: var(--bg); border: none; border-radius: var(--radius-sm); font-size: 14px; font-weight: 600; cursor: pointer; font-family: var(--sans); transition: opacity .15s; display: flex; align-items: center; justify-content: center; gap: 6px; }
+.btn-add:hover { opacity: .82; }
+
+.err { font-size: 12px; color: var(--red); margin-top: 6px; min-height: 16px; }
+
+.settings-row { display: flex; gap: 10px; }
+.settings-row .field { flex: 1; }
+
+.log-top { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.filter-row { display: flex; gap: 6px; margin-bottom: 12px; }
+.filter-btn { font-size: 11px; border: 1px solid var(--border2); background: transparent; border-radius: 20px; padding: 4px 11px; cursor: pointer; color: var(--text2); font-family: var(--sans); transition: all .15s; }
+.filter-btn.active { background: var(--surface2); color: var(--text); font-weight: 500; }
+.copy-btn { display: flex; align-items: center; gap: 5px; background: none; border: 1px solid var(--border2); border-radius: var(--radius-sm); padding: 5px 12px; font-size: 12px; color: var(--text2); cursor: pointer; font-family: var(--sans); transition: all .15s; }
+.copy-btn:hover { background: var(--surface2); color: var(--text); }
+.copy-btn.copied { border-color: var(--green-border); color: var(--green); }
+.reset-btn { background: none; border: none; cursor: pointer; font-size: 12px; color: var(--text3); font-family: var(--sans); }
+.reset-btn:hover { color: var(--red); }
+
+table { width: 100%; border-collapse: collapse; }
+th { font-size: 11px; color: var(--text3); font-weight: 400; text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--border); letter-spacing: .04em; }
+td { padding: 9px 8px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 12px; vertical-align: middle; }
+tr:last-child td { border-bottom: none; }
+.del-btn { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 14px; padding: 0 2px; transition: color .15s; }
+.del-btn:hover { color: var(--red); }
+.badge { display: inline-flex; align-items: center; font-size: 10px; border-radius: 4px; padding: 2px 7px; font-family: var(--sans); font-weight: 600; white-space: nowrap; }
+.badge-online { background: var(--blue-bg); color: var(--blue-text); }
+.badge-face   { background: var(--green-bg); color: var(--green-text); }
+.today-tag { display: inline-block; font-size: 10px; font-family: var(--sans); background: var(--blue-bg); color: var(--blue-text); border-radius: 3px; padding: 1px 5px; margin-left: 4px; vertical-align: middle; }
+.empty { font-size: 13px; color: var(--text3); text-align: center; padding: 28px 0; }
+
+svg.ico { width:14px; height:14px; vertical-align:-2px; stroke:currentColor; fill:none; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+</style>
+</head>
+<body>
+
+<header>
+  <span class="app-name">勤務トラッカー</span>
+  <span class="month-chip" id="month-chip"></span>
+</header>
+
+<div class="container">
+
+  <div class="stats">
+    <div class="stat">
+      <div class="stat-lbl">今月の合計</div>
+      <div class="stat-val" id="s-hours">0:00</div>
+      <div class="stat-sub">h:mm</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">今月の収入</div>
+      <div class="stat-val" id="s-earn">¥0</div>
+      <div class="stat-sub">累計</div>
+    </div>
+    <div class="stat">
+      <div class="stat-lbl">目標まで</div>
+      <div class="stat-val" id="s-remain">—</div>
+      <div class="stat-sub" id="s-remain-sub">目標を設定</div>
+    </div>
+  </div>
+
+  <div class="type-stats">
+    <div class="type-stat online">
+      <div class="ts-lbl">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+        オンライン
+      </div>
+      <div class="ts-val" id="ts-online-h">0:00</div>
+      <div class="ts-sub" id="ts-online-e">¥0</div>
+    </div>
+    <div class="type-stat face">
+      <div class="ts-lbl">
+        <svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        対面
+      </div>
+      <div class="ts-val" id="ts-face-h">0:00</div>
+      <div class="ts-sub" id="ts-face-e">¥0</div>
+    </div>
+  </div>
+
+  <div class="progress-card" id="progress-card">
+    <div class="prog-head">
+      <span class="prog-title">目標達成率</span>
+      <span class="prog-pct" id="prog-pct">0%</span>
+    </div>
+    <div class="bar-bg"><div class="bar-fill" id="bar-fill" style="width:0%"></div></div>
+    <div class="prog-foot"><span id="prog-earned"></span><span id="prog-need"></span></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">勤務を記録する</div>
+    <div class="form-grid">
+      <div class="field">
+        <label>日付</label>
+        <input type="date" id="in-date" />
+      </div>
+      <div class="field">
+        <label>開始時間</label>
+        <input type="time" id="in-start" />
+      </div>
+      <div class="field">
+        <label>勤務時間（時間）</label>
+        <input type="number" id="in-hours" min="0.25" max="24" step="0.25" />
+      </div>
+    </div>
+    <div class="type-row">
+      <label>勤務形態</label>
+      <div class="type-toggle">
+        <button class="type-btn sel-online" id="btn-online" onclick="setType('online')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M5 12.55a11 11 0 0 1 14.08 0M1.42 9a16 16 0 0 1 21.16 0M8.53 16.11a6 6 0 0 1 6.95 0M12 20h.01"/></svg>
+          オンライン
+        </button>
+        <button class="type-btn" id="btn-face" onclick="setType('face')">
+          <svg class="ico" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          対面
+        </button>
+      </div>
+    </div>
+    <div class="end-preview" id="end-preview">
+      <span class="end-lbl">終了時間</span>
+      <span class="end-val" id="end-val">—</span>
+    </div>
+    <div class="err" id="err-msg"></div>
+    <button class="btn-add" onclick="addEntry()">
+      <svg class="ico" style="stroke:var(--bg)" viewBox="0 0 24 24"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      記録を追加
+    </button>
+  </div>
+
+  <div class="card">
+    <div class="card-title">設定</div>
+    <div class="settings-row">
+      <div class="field">
+        <label>時給（円）</label>
+        <input type="number" id="cfg-rate" min="0" step="50" onchange="saveCfg()" />
+      </div>
+      <div class="field">
+        <label>目標月収（円）</label>
+        <input type="number" id="cfg-goal" min="0" step="1000" onchange="saveCfg()" />
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="log-top">
+      <span class="card-title" style="margin-bottom:0">今月の記録</span>
+      <div style="display:flex;gap:8px;align-items:center">
+        <button class="copy-btn" id="copy-btn" onclick="copyLog()">
+          <svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+          コピー
+        </button>
+        <button class="reset-btn" onclick="clearAll()">リセット</button>
+      </div>
+    </div>
+    <div class="filter-row">
+      <button class="filter-btn active" id="f-all"    onclick="setFilter('all')">すべて</button>
+      <button class="filter-btn"        id="f-online" onclick="setFilter('online')">オンライン</button>
+      <button class="filter-btn"        id="f-face"   onclick="setFilter('face')">対面</button>
+    </div>
+    <div id="log-body"></div>
+  </div>
+
+</div>
+
+<script>
+const KEY_LOG = 'wt_log_v5';
+const KEY_CFG = 'wt_cfg_v5';
+let entries = [], rate = 1000, goalIncome = 0;
+let workType = 'online', filterType = 'all';
+
+function getMonthKey() { const n=new Date(); return n.getFullYear()+'_'+(n.getMonth()+1); }
+function todayISO() { const n=new Date(); return n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate()); }
+function p2(n) { return String(n).padStart(2,'0'); }
+function toHHMM(dec) { const h=Math.floor(dec),m=Math.round((dec-h)*60); return h+':'+p2(m); }
+function addMins(t,mins) { const [h,m]=t.split(':').map(Number),tot=h*60+m+Math.round(mins); return p2(Math.floor(tot/60)%24)+':'+p2(tot%60); }
+function fmtShort(iso) { const [,mo,d]=iso.split('-'); return parseInt(mo)+'/'+parseInt(d); }
+function fmtJP(iso)    { const [y,mo,d]=iso.split('-'); return y+'年'+parseInt(mo)+'月'+parseInt(d)+'日'; }
+
+function setType(t) {
+  workType = t;
+  document.getElementById('btn-online').className = 'type-btn' + (t==='online' ? ' sel-online' : '');
+  document.getElementById('btn-face').className   = 'type-btn' + (t==='face'   ? ' sel-face'   : '');
+}
+
+function setFilter(f) {
+  filterType = f;
+  ['all','online','face'].forEach(k => document.getElementById('f-'+k).className = 'filter-btn'+(k===f?' active':''));
+  renderLog();
+}
+
+function updateEnd() {
+  const s=document.getElementById('in-start').value, h=parseFloat(document.getElementById('in-hours').value);
+  const el=document.getElementById('end-preview');
+  if(s&&h>0){ document.getElementById('end-val').textContent=addMins(s,h*60); el.style.display='flex'; }
+  else el.style.display='none';
+}
+
+document.getElementById('in-start').addEventListener('input',updateEnd);
+document.getElementById('in-hours').addEventListener('input',updateEnd);
+document.getElementById('in-date').value = todayISO();
+
+async function addEntry() {
+  const err=document.getElementById('err-msg'); err.textContent='';
+  const date=document.getElementById('in-date').value;
+  const start=document.getElementById('in-start').value;
+  const hrs=parseFloat(document.getElementById('in-hours').value);
+  if(!date){err.textContent='日付を入力してください';return;}
+  if(!start){err.textContent='開始時間を入力してください';return;}
+  if(isNaN(hrs)||hrs<=0){err.textContent='勤務時間を入力してください';return;}
+  entries.push({date,start,end:addMins(start,hrs*60),hours:hrs,type:workType,monthKey:getMonthKey()});
+  entries.sort((a,b)=>(a.date+a.start)<(b.date+b.start)?-1:1);
+  save(); render();
+  document.getElementById('in-start').value='';
+  document.getElementById('in-hours').value='';
+  document.getElementById('end-preview').style.display='none';
+}
+
+function deleteEntry(i) { entries.splice(i,1); save(); render(); }
+
+function copyLog() {
+  const mk=getMonthKey();
+  let list=entries.filter(e=>e.monthKey===mk);
+  if(filterType!=='all') list=list.filter(e=>e.type===filterType);
+  if(!list.length){alert('コピーする記録がありません');return;}
+  const label=t=>t==='online'?'オンライン':'対面';
+  const header='日付\t開始〜終了\t勤務時間\t形態';
+  const rows=list.map(e=>`${fmtJP(e.date)}\t${e.start}〜${e.end}\t${toHHMM(e.hours)}\t${label(e.type)}`);
+  navigator.clipboard.writeText([header,...rows].join('\n')).then(()=>{
+    const btn=document.getElementById('copy-btn');
+    btn.classList.add('copied');
+    btn.innerHTML='<svg class="ico" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg> コピー完了';
+    setTimeout(()=>{
+      btn.classList.remove('copied');
+      btn.innerHTML='<svg class="ico" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> コピー';
+    },2500);
+  });
+}
+
+function save() { localStorage.setItem(KEY_LOG,JSON.stringify(entries)); }
+function saveCfg() {
+  rate=parseFloat(document.getElementById('cfg-rate').value)||1000;
+  goalIncome=parseFloat(document.getElementById('cfg-goal').value)||0;
+  localStorage.setItem(KEY_CFG,JSON.stringify({rate,goalIncome}));
+  render();
+}
+function load() {
+  try{const r=localStorage.getItem(KEY_LOG);if(r)entries=JSON.parse(r);}catch(e){}
+  try{const c=JSON.parse(localStorage.getItem(KEY_CFG)||'{}');rate=c.rate||1000;goalIncome=c.goalIncome||0;}catch(e){}
+  document.getElementById('cfg-rate').value=rate;
+  if(goalIncome)document.getElementById('cfg-goal').value=goalIncome;
+}
+function clearAll() {
+  if(!confirm('今月の記録をすべて削除しますか？'))return;
+  entries=entries.filter(e=>e.monthKey!==getMonthKey());
+  save(); render();
+}
+
+function render() {
+  const mk=getMonthKey(), month=entries.filter(e=>e.monthKey===mk);
+  const onE=month.filter(e=>e.type==='online'), faE=month.filter(e=>e.type==='face');
+  const totH=month.reduce((a,e)=>a+e.hours,0);
+  const onH=onE.reduce((a,e)=>a+e.hours,0), faH=faE.reduce((a,e)=>a+e.hours,0);
+  const earned=Math.round(totH*rate);
+  const now=new Date();
+  document.getElementById('month-chip').textContent=now.getFullYear()+'年'+(now.getMonth()+1)+'月';
+  document.getElementById('s-hours').textContent=toHHMM(totH);
+  document.getElementById('s-earn').textContent='¥'+earned.toLocaleString();
+  document.getElementById('ts-online-h').textContent=toHHMM(onH);
+  document.getElementById('ts-online-e').textContent='¥'+Math.round(onH*rate).toLocaleString();
+  document.getElementById('ts-face-h').textContent=toHHMM(faH);
+  document.getElementById('ts-face-e').textContent='¥'+Math.round(faH*rate).toLocaleString();
+  if(goalIncome>0){
+    const goalH=goalIncome/rate, remainH=Math.max(0,goalH-totH), pct=Math.min(100,Math.round((totH/goalH)*100));
+    document.getElementById('s-remain').textContent=remainH>0?toHHMM(remainH):'達成！';
+    document.getElementById('s-remain-sub').textContent=remainH>0?'あと必要':'目標達成';
+    document.getElementById('progress-card').style.display='';
+    document.getElementById('prog-pct').textContent=pct+'%';
+    document.getElementById('bar-fill').style.width=pct+'%';
+    document.getElementById('prog-earned').textContent='獲得 ¥'+earned.toLocaleString();
+    document.getElementById('prog-need').textContent=remainH>0?'残り ¥'+Math.round(remainH*rate).toLocaleString():'完了';
+  } else {
+    document.getElementById('progress-card').style.display='none';
+    document.getElementById('s-remain').textContent='—';
+    document.getElementById('s-remain-sub').textContent='目標を設定';
+  }
+  renderLog();
+}
+
+function renderLog() {
+  const mk=getMonthKey(), td=todayISO();
+  let list=entries.filter(e=>e.monthKey===mk);
+  if(filterType!=='all') list=list.filter(e=>e.type===filterType);
+  const lb=document.getElementById('log-body');
+  if(!list.length){lb.innerHTML='<div class="empty">記録がありません</div>';return;}
+  const rows=list.map(e=>{
+    const isToday=e.date===td;
+    const badge=e.type==='online'
+      ?'<span class="badge badge-online">オンライン</span>'
+      :'<span class="badge badge-face">対面</span>';
+    return `<tr>
+      <td>${fmtShort(e.date)}${isToday?'<span class="today-tag">今日</span>':''}</td>
+      <td>${e.start}〜${e.end}</td>
+      <td>${badge}</td>
+      <td>${toHHMM(e.hours)}</td>
+      <td><button class="del-btn" onclick="deleteEntry(${entries.indexOf(e)})" title="削除">✕</button></td>
+    </tr>`;
+  }).join('');
+  lb.innerHTML=`<table><thead><tr><th>日付</th><th>開始〜終了</th><th>形態</th><th>勤務時間</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+load(); render();
+</script>
+</body>
+</html>
